@@ -32,25 +32,11 @@
     <ClCompile Include="D11.ixx" />
     <ClCompile Include="D12.ixx" />
     <ClCompile Include="Main.cpp" />
-    <ClCompile Include="Util\BitmapVis.ixx" />
-    <ClCompile Include="Util\ComPtr.ixx" />
-    <ClCompile Include="Util\Containers\ArrayView.ixx" />
-    <ClCompile Include="Util\Containers\BoundedArray.ixx" />
-    <ClCompile Include="Util\Containers\FixedArray.ixx" />
-    <ClCompile Include="Util\Containers\ResizeableArray.ixx" />
-    <ClCompile Include="Util\Containers\UnboundedArray.ixx" />
-    <ClCompile Include="Util\Math\Interval.ixx" />
-    <ClCompile Include="Util\Math\Mat.ixx" />
-    <ClCompile Include="Util\Math\Polygons.ixx" />
-    <ClCompile Include="Util\Timer.ixx" />
-    <ClCompile Include="Util\Util.ixx" />
-    <ClCompile Include="Util\Helpers.ixx" />
-    <ClCompile Include="Util\Math\MathHelper.ixx" />
-    <ClCompile Include="Util\Math\Vec.ixx" />
-    <ClCompile Include="Util\Types.ixx" />
   </ItemGroup>
   <ItemGroup>
-    <Natvis Include="NatvisFile.natvis" />
+    <ProjectReference Include="..\Util\Util.vcxproj">
+      <Project>{6f54af56-2778-4da5-a7dd-31ace9232312}</Project>
+    </ProjectReference>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>18.0</VCProjectVersion>

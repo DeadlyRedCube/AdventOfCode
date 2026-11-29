@@ -7,7 +7,7 @@ export template <typename T, ssz C = 0>
 class FixedArray;
 
 
-export template <typename T>
+template <typename T>
 class FixedArray<T, 0> : public ArrayView<T>
 {
   using Super = ArrayView<T>;

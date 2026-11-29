@@ -18,7 +18,7 @@ export template <std::floating_point T> constexpr T PiOver2 = T(1.57079632679489
 export template <std::floating_point T> constexpr T PiOver4 = T(0.78539816339744830961566084581988);
 export template <std::floating_point T> constexpr T TwoPi = T(6.283185307179586476925286766559);
 export template <std::floating_point T> constexpr T Epsilon = T(1e-5);
-export template <> constexpr f64 Epsilon<f64> = 1e-9;
+template <> constexpr f64 Epsilon<f64> = 1e-9;
 
 export u32 CountDecimalDigits(u64 v)
 {

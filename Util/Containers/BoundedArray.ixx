@@ -14,7 +14,7 @@ export template <typename T, ssz Cap = 0>
 class BoundedArray;
 
 
-export template <typename T>
+template <typename T>
 class BoundedArray<T, 0> : public ResizeableArray<T>
 {
   using Super = ResizeableArray<T>;

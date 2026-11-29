@@ -24,7 +24,7 @@ export using usz = size_t;
 export template <typename T, typename FuncSig>
 inline constexpr bool k_isCallableAs = false;
 
-export template <typename T, typename RetVal, typename ... FuncArgs>
+template <typename T, typename RetVal, typename ... FuncArgs>
   requires requires (T func, FuncArgs...args) { { std::forward<T>(func)(std::forward<FuncArgs>(args)...) } -> std::same_as<RetVal>; }
 inline constexpr bool k_isCallableAs<T, RetVal(FuncArgs...)> = true;
 

@@ -476,15 +476,15 @@ export template <numeric T, ssz N>
 class Vec : public VecN<T, N>
   { using VecN<T, N>::VecN; };
 
-export template <numeric T>
+template <numeric T>
 class Vec<T, 4> : public Vec4<T>
   { using Vec4<T>::Vec4; };
 
-export template <numeric T>
+template <numeric T>
 class Vec<T, 3> : public Vec3<T>
   { using Vec3<T>::Vec3; };
 
-export template <numeric T>
+template <numeric T>
 class Vec<T, 2> : public Vec2<T>
   { using Vec2<T>::Vec2; };
 
@@ -524,7 +524,7 @@ auto Max(VecN<T, N> a, VecN<T, N> b) -> VecN<T, N>
 
 extern "C++"
 {
-  export template<numeric T>
+  template<numeric T>
   struct std::hash<Vec2<T>>
   {
     std::size_t operator()(const Vec2<T> &v) const noexcept
@@ -533,7 +533,7 @@ extern "C++"
     }
   };
 
-  export template<numeric T>
+  template<numeric T>
   struct std::hash<Vec3<T>>
   {
     std::size_t operator()(const Vec3<T> &v) const noexcept

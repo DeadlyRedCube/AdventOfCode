@@ -106,7 +106,7 @@ export namespace D09
 
         if (inGrid)
         {
-          s64 xLen = (uncompressedXes[x] == 0)
+          s64 xLen = (uncompressedXes[u32(x)] == 0)
             ? uncompressedXes[usz(x + 1)] - uncompressedXes[usz(x - 1)] - 1
             : 1;
 

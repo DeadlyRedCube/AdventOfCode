@@ -6,17 +6,24 @@ export namespace D01
 {
   void Run(const char *path)
   {
-    std::map<u64, u32> ids;
-    for (auto id : ReadFileLines(path) | std::views::transform(&AsU64))
-      ids[id]++;
+    std::array<u32, 1000> idCounts {};
+    for (auto id : ReadFileLines(path) | std::views::transform(&AsU32))
+      idCounts[id]++;
 
-    // Reverse the pair order for the vector to make the sort simpler
+    // Put the counts first for the sort.
     UnboundedArray<std::pair<u32, u64>> ary;
-    for (auto [id, count] : ids)
-      ary.Append({count, id});
-    std::ranges::sort(ary, std::greater{});
+    for (auto i = 0uz; i < idCounts.size(); i++)
+    {
+      if (idCounts[i] > 0)
+        ary.Append({idCounts[i], i});
+    }
 
+    // Rather than sorting everything, just sort the largest 3 elements to the top
+    std::ranges::partial_sort(ary, ary.begin() + 3, std::greater{});
     std::print("Part 1: {}\n", ary[0].second * ary[1].second * ary[2].second);
-    std::print("Part 2: {}\n", ary[Wrapped{-1}].second * ary[Wrapped{-2}].second * ary[Wrapped{-3}].second);
+
+    // Now sort the smallest 3 elements to the top
+    std::ranges::partial_sort(ary, ary.begin() + 3);
+    std::print("Part 2: {}\n", ary[0].second * ary[1].second * ary[2].second);
   }
 }

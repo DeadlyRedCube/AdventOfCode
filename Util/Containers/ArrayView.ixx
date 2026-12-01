@@ -62,7 +62,7 @@ public:
     { return count == 0; }
 
   ssz WrapIndex(ssz i) const
-    { return WrapIndex(i, ssz(count)); }
+    { return ::WrapIndex(i, ssz(count)); }
 
   T &operator[] (array_view_index auto i) const
   {

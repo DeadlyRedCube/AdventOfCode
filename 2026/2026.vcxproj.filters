@@ -27,5 +27,8 @@
     <ClCompile Include="D01.ixx">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="D02.ixx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

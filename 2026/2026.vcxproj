@@ -20,6 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="D01.ixx" />
+    <ClCompile Include="D02.ixx" />
     <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>

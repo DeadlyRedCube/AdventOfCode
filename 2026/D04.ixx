@@ -9,24 +9,27 @@ export namespace D04
 {
   u32 TestBarcode(const std::string &code)
   {
-    std::vector<char> test;
-    test.reserve(code.size());
-    for (u32 length = 1; length < code.size(); length++)
+    // Test every instruction count up to but not including the code's length.
+    for (auto instructionCount = 1u; instructionCount < code.size(); instructionCount++)
     {
-      // Okay check for repeats of length i by
-      test.clear();
-      test.resize(length);
-      assert(std::ranges::all_of(test, [](auto a) { return a == 0; }));
-      for (u32 i = 0; i < code.size(); i++)
+      // For every instruction index, we're going to check that there is only one valid (non-?) value for the given
+      // instruction count.
+      for (auto instructionIndex = 0u; instructionIndex < instructionCount; instructionIndex++)
       {
-        if (code[i] == '?') continue;
-
-        auto &testCh = test[i % length];
-        if (testCh == 0) testCh = code[i];
-        else if (testCh != code[i]) goto Failed;
+        char testCh = '?';
+        for (auto i = instructionIndex; i < code.size(); i += instructionCount)
+        {
+          if (code[i] == '?' || code[i] == testCh)
+            continue; // Matches what we have (or matches anything), so we're good here.
+          if (testCh == '?')
+            testCh = code[i]; // Now we commit to this instruction being a specific value from heere out.
+          else
+            goto Failed; // Didn't match, try the next instruction count.
+        }
       }
 
-      return length;
+      // If we got here, we didn't hit any failures so this instruction count is good.
+      return instructionCount;
 
     Failed:;
     }
@@ -42,7 +45,6 @@ export namespace D04
     for (auto line : ReadFileLines(path))
     {
       full += line;
-      // Okay how to do this, I think the answer is to check for any overlaps of any length
       p1 += TestBarcode(line);
     }
 

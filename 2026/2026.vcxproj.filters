@@ -33,5 +33,8 @@
     <ClCompile Include="D03.ixx">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="D04.ixx">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

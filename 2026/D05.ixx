@@ -1,110 +1,172 @@
+module;
+
+#include <cassert>
 export module D05;
 
 import Util;
 
 export namespace D05
 {
-  void PushButton(const std::string &button, u64 &value)
+  enum class ButtonType
   {
-    u64 origValue = value;
+    Digit,
+    Mul,
+    Divide,
+    Replace,
+    Oct,
+    Bksp,
+  };
 
-    if (button[0] == 'o')
-    {
-      // octal
-      auto str = std::format("{:o}", value);
-      value = AsU64(str);
-    }
-    else if (button[0] == 'b')
-    {
-      // bksp
-      value /= 10;
-    }
-    else if (button[0] == '*')
-    {
-      // multiply
-      value *= button[1] - '0';
-    }
-    else if (button[0] == '/')
-    {
-      // divide
-      value /= button[1] - '0';
-    }
-    else if (button.contains('-'))
-    {
-      // A->B
-      auto str = std::format("{}", value);
-      std::replace(str.begin(), str.end(), button[0], button[3]);
-      value = AsU64(str);
-    }
-    else
-    {
-      // digit
-      value = value * 10 + (button[0] - '0');
-    }
+  struct Button
+  {
+    ButtonType type;
+    u32 digit;
+    u32 replaceWith;
+  };
 
-    if (value >= 10000)
-      value = origValue;
+  u64 PushButton(const Button button, u64 value)
+  {
+    using enum ButtonType;
+
+    switch (button.type)
+    {
+    case Digit:
+    default:
+      return (value >= 1000)
+        ? value
+        : value * 10 + button.digit;
+
+    case Mul:
+      {
+        auto res = value * button.digit;
+        return (res >= 10000) ? value : res;
+      }
+
+    case Divide:
+      return value / button.digit;
+
+    case Replace:
+      if (value != 0)
+      {
+        u32 outputMultiplier = 1;
+        u64 output = 0;
+        while (true)
+        {
+          auto digit = value % 10;
+
+          if (digit == button.digit)
+            digit = button.replaceWith;
+          output += digit * outputMultiplier;
+          value /= 10;
+          if (value == 0)
+            return output;
+          outputMultiplier *= 10;
+        }
+      }
+
+      return (button.digit == 0) ? button.replaceWith : value;
+
+    case Oct:
+      if (value < 4096 && value != 0)
+      {
+        u64 output = 0;
+        u32 outputMultiplier = 1;
+        while (true)
+        {
+          output += (value & 7) * outputMultiplier;
+          value >>= 3;
+          if (value == 0)
+            return output;
+          outputMultiplier *= 10;
+        }
+      }
+      return value;
+
+    case Bksp:
+      return value / 10;
+    }
   }
 
   void Run(const char *path)
   {
-    u64 p1 = 0;
-
-    auto buttons = Split(ReadEntireFile(path), "[] ", KeepEmpty::No);
-
-    std::set<u64> values;
-    for (auto b0I = 0u; b0I < buttons.size(); b0I++)
+    std::vector<Button> buttons;
     {
-      u64 value = 0;
-      PushButton(buttons[b0I], value);
-      for (auto b1I = 0u; b1I < buttons.size(); b1I++)
+      auto fileText = ReadEntireFile(path);
+
+      // Parse the buttons out of the input file.
+      for (auto i = 1u; i < fileText.size();)
       {
-        u64 v2 = value;
-        PushButton(buttons[b1I], v2);
-        for (auto b2I = 0u; b2I < buttons.size(); b2I++)
+        switch (fileText[i])
         {
-          u64 v3 = v2;
-          PushButton(buttons[b2I], v3);
-          values.emplace(v3);
+        case '*':
+          buttons.push_back({ .type = ButtonType::Mul, .digit = u32(fileText[i + 1] - '0') });
+          i += 5;
+          break;
+        case '/':
+          buttons.push_back({ .type = ButtonType::Divide, .digit = u32(fileText[i + 1] - '0') });
+          i += 5;
+          break;
+        case 'o':
+          buttons.push_back({ .type = ButtonType::Oct });
+          i += 6;
+          break;
+        case 'b':
+          buttons.push_back({ .type = ButtonType::Bksp });
+          i += 7;
+          break;
+        default:
+          assert(fileText[i] >= '0' && fileText[i] <= '9');
+          if (fileText[i + 1] == '-')
+          {
+            buttons.push_back({ .type = ButtonType::Replace, .digit = u32(fileText[i] - '0'), .replaceWith = u32(fileText[i + 3] - '0')});
+            i += 7;
+          }
+          else
+          {
+            buttons.push_back({ .type = ButtonType::Digit, .digit = u32(fileText[i] - '0') });
+            i += 4;
+          }
+          break;
         }
       }
     }
 
-    for (auto v : values)
-    {
-      std::print("{}\n", v);
-      p1 += v;
-    }
+    std::unordered_set<u64> values;
+    values.reserve(10000);
 
-    values.clear();
-    values.emplace(0u);
-    std::set<u64> newValues;
-    while (true)
+    // For part 1, just try every combination of 3 button presses.
+    for (const auto &b0 : buttons)
     {
-      for (auto v : values)
+      u64 v1 = PushButton(b0, 0);
+      for (const auto &b1 : buttons)
       {
-        for (auto b : buttons)
-        {
-          auto v2 = v;
-          PushButton(b, v2);
-          newValues.insert(v2);
-        }
+        auto v2 = PushButton(b1, v1);
+        for (const auto &b2 : buttons)
+          values.insert(PushButton(b2, v2));
       }
-
-      auto initialCount = values.size();
-      values.insert(newValues.begin(), newValues.end());
-      if (values.size() == initialCount)
-        break;
-      newValues.clear();
     }
 
-    u64 p2 = 0;
-    for (auto v : values)
+    std::print("Part 1: {}\n", Sum(values));
+
+    // Keep a list of values we haven't tried to continue from yet, starting with all of the values we already reached
+    // in part 1.
+    std::vector<u64> untried;
+    untried.append_range(values);
+
+    // Keep pushing buttons from values until we stop having values we've never tried.
+    while (!untried.empty())
     {
-      p2 += v;
+      auto v = untried.back();
+      untried.pop_back();
+
+      // For this untried value, try every button press
+      for (auto b : buttons)
+      {
+        if (auto newV = PushButton(b, v); values.insert(newV).second)
+          untried.push_back(newV);
+      }
     }
 
-    std::print("Part 1: {}\n", p1);
-    std::print("Part 2: {}\n", p2);
+    std::print("Part 2: {}\n", Sum(values));
   }
 }

@@ -298,7 +298,7 @@ inline Vec2<T> Normalize(Vec2<T> v)
   { return v / v.Length(); }
 
 export template <numeric T>
-inline Vec2<T> Dot(Vec2<T> a, Vec2<T> b)
+inline T Dot(Vec2<T> a, Vec2<T> b)
   { return a.x * b.x + a.y * b.y; }
 
 export template <std::floating_point T>

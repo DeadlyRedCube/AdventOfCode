@@ -9,76 +9,61 @@ export namespace D06
 {
   void Run(const char *path)
   {
-    std::map<u32, std::set<u32>> connections;
-    for (auto &id : ReadFileLines(path))
+    std::vector<BoundedArray<u32, 4>> connections;
+
+    // Parse the list of connections.
+    auto text = ReadEntireFile(path);
+    char *next = const_cast<char *>(text.c_str());
+    while (true)
     {
-      auto split = Split(id, "-,", KeepEmpty::No);
-      auto src = AsU32(split[0]);
-      for (auto &dstStr : split | std::views::drop(1))
+      auto src = std::strtoul(next, &next, 10);
+      while (true)
       {
-        auto dst = AsU32(dstStr);
-        connections[src].insert(dst);
-        connections[dst].insert(src);
-      }
-    }
+        ++next;
+        auto dst = std::strtoul(next, &next, 10);
 
-    // Find the corners first!
+        // Ensure there's enough space for this entry.
+        if (auto maxID = std::max(src, dst); maxID >= connections.size())
+          connections.resize(maxID + 1);
 
-    std::vector<u32> corners;
-    for (auto [k, v] : connections)
-    {
-      if (v.size() == 2)
-        corners.push_back(k);
-    }
+        if (!std::ranges::contains(connections[src], dst))
+          connections[src].Append(dst);
+        if (!std::ranges::contains(connections[dst], src))
+          connections[dst].Append(src);
 
-    assert(corners.size() == 4);
+        if (*next == '\0')
+          goto DoneParsing;
 
-    // Center is the only value that is "gridDim - 1" manhattan distance from all four corners
-    u32 gridDim = u32(std::sqrt(f32(connections.size())));
-
-    struct Dists
-    {
-      u32 ds[4] { 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF };
-    };
-
-    std::map<u32, Dists> dists;
-
-    for (u32 cornerI = 0; cornerI < corners.size(); cornerI++)
-    {
-      // Compute all the distances to this corner, but stop once we hit gridDim manhattan distance (anything past that
-      //  doesn't matter). Standard breadth-first search.
-      dists[corners[cornerI]].ds[cornerI] = 0u;
-
-      std::queue<u32> q;
-      q.push(corners[cornerI]);
-      while (!q.empty())
-      {
-        auto n = q.front();
-        q.pop();
-
-        auto &dn = dists[n].ds[cornerI];
-        for (auto c : connections[n])
+        if ((*next == '\r') || *next == '\n')
         {
-          auto &dc = dists[c].ds[cornerI];
-          if (dc > dn + 1)
-          {
-            dc = dn + 1;
-            if (dc < gridDim)
-              q.push(c);
-          }
+          ++next;
+          if (*next == '\n')
+            ++next;
+          break;
         }
       }
     }
 
-    // Find the element in the distance list where all the distances are `gridDim - 1`, that's the center.
-    for (auto [i, dist] : dists)
+  DoneParsing:;
+
+    // Find the corners first, plus count how many grid squares there are (that will tell us the square dimension)
+    BoundedArray<u32, 4> corners;
+    u32 gridDimSqr = 0;
+    for (u32 id = 0; id < connections.size(); id++)
     {
-      if (std::ranges::all_of(dist.ds, [&](auto v) { return v == gridDim - 1; }))
+      if (connections[id].IsEmpty())
+        continue;
+      gridDimSqr++;
+      if (connections[id].Count() == 2)
       {
-        std::print("Part 1: {}\n", i);
-        break;
+        corners.Append(id);
       }
     }
+
+    assert(corners.Count() == 4);
+
+    // Center is the only value that is "gridDim - 1" manhattan distance from all four corners
+    u32 gridDim = u32(std::sqrt(f32(gridDimSqr)));
 
     // Welp, now on to part 2 where I have to build the grid, which I was avoiding for part 1 lol
 
@@ -89,7 +74,22 @@ export namespace D06
     Vec2<s32> realPos[4];
 
     // Also keep track of the elements where we know we've found all but one neighbor.
-    std::queue<Vec2<s32>> nextEdges;
+    std::queue<Vec2<s32>> frontier;
+
+    auto UpdateGrid =
+      [&](auto id, auto pos)
+      {
+        gridIDs[pos] = id;
+        if (id >= 1 && id <= 3)
+          realPos[id] = pos;
+        else if (id == 2026)
+          realPos[0] = pos;
+        #if DEBUG
+          else if (gridDim == 3 && id == 7)
+            realPos[0] = pos;
+        #endif
+      };
+
     {
       // Start by marking the first corner.
       u32 cur = corners[0];
@@ -103,14 +103,13 @@ export namespace D06
       pos += dir;
       gridIDs[pos] = cur;
 
+
       while (cur != corners[0])
       {
         assert(connections[cur].size() <= 3);
 
-        // This is an edge that we'll walk in from once we have all of the edges marked.
-        if (connections[cur].size() == 3)
-          nextEdges.push(pos);
-
+        auto newDir = dir;
+        auto newPos = pos;
         for (auto c : connections[cur])
         {
           // If the grid already contains this value, we know it already.
@@ -118,42 +117,52 @@ export namespace D06
 
           // If it has 4 connections it's not an edge or corner.
           auto &conn = connections[c];
-          if (conn.size() > 3) continue;
+          if (conn.Count() > 3)
+          {
+            // This is not on the edge, so it's not part of our edge trace, but it will be part of filling in the grid
+            //  after this (as all of these edges will only have one unknown neighbor once this edge tracing finishes).
+            auto perp = dir.RotateRight();
+            auto inPos = pos + perp;
+            if (gridIDs[inPos] == 0)
+            {
+              UpdateGrid(c, inPos);
+              frontier.push(inPos);
+            }
 
-          pos += dir;
-          gridIDs[pos] = c;
+            // Keep searching!
+            continue;
+          }
+
+          newPos = pos + dir;
 
           // We found one of these so let's mark it in our "realPos" list.
-          if (c >= 1 && c <= 3)
-            realPos[c] = pos;
-          else if (c == 2026 || (gridDim == 3 && c == 7))
-            realPos[0] = pos;
-
-          prevDir = dir;
+          UpdateGrid(c, newPos);
 
           // Turn the corner if we hit a corner!
-          if (conn.size() == 2)
-            dir = { -dir.y, dir.x };
+          if (conn.Count() == 2)
+            newDir = { -dir.y, dir.x };
 
           cur = c;
-          break;
         }
+
+        prevDir = std::exchange(dir, newDir);
+        pos = newPos;
       }
     }
 
-    while (!nextEdges.empty())
+    while (!frontier.empty())
     {
-      auto pos = nextEdges.front();
-      nextEdges.pop();
+      auto pos = frontier.front();
+      frontier.pop();
 
       // Find the connection that is the one that isn't placed yet.
       u32 neighbor = 0;
       for (auto c : connections[gridIDs[pos]])
       {
-        if (c != gridIDs[OOBZero{pos.x - 1, pos.y}]
-          && c != gridIDs[OOBZero{pos.x + 1, pos.y}]
-          && c != gridIDs[OOBZero{pos.x, pos.y - 1}]
-          && c != gridIDs[OOBZero{pos.x, pos.y + 1}])
+        if (c != gridIDs[pos.x - 1, pos.y]
+          && c != gridIDs[pos.x + 1, pos.y]
+          && c != gridIDs[pos.x, pos.y - 1]
+          && c != gridIDs[pos.x, pos.y + 1])
         {
           neighbor = c;
           break;
@@ -164,30 +173,32 @@ export namespace D06
       if (neighbor == 0)
         continue;
 
+      // Now check every direction for an empty element in the grid
       for (auto dir : { Vec2{ 1, 0 }, Vec2{-1, 0}, Vec2{0, 1}, Vec2{0, -1} })
       {
-        if (gridIDs.PositionInRange(pos + dir)
-          && gridIDs[pos + dir] == 0)
+        if (gridIDs[pos + dir] == 0)
         {
           // This is the unmarked neighbor!
-          gridIDs[pos + dir] = neighbor;
-          nextEdges.push(pos + dir);
-
-          // If we found one of the 4 we care about, update realPos.
-          if (neighbor >= 1 && neighbor <= 3)
-            realPos[neighbor] = pos + dir;
-          else if (neighbor == 2026 || (gridDim == 3 && neighbor == 7))
-            realPos[0] = pos + dir;
-
+          UpdateGrid(neighbor, pos + dir);
+          frontier.push(pos + dir);
           break;
         }
       }
     }
 
+    // Now we have the whole grid so we can find the node at the center for part 1.
+    std::print("Part 1: {}\n", gridIDs[gridDim/2, gridDim/2]);
+
     // These are the given positions from the puzzle.
-    const auto pos1 = (gridDim == 3) ? Vec2{11,20} : Vec2{47,30};
-    const auto pos2 = (gridDim == 3) ? Vec2{10,22} : Vec2{29,59};
-    const auto pos3 = (gridDim == 3) ? Vec2{12,20} : Vec2{56,35};
+    #if DEBUG
+      const auto pos1 = (gridDim == 3) ? Vec2{11,20} : Vec2{47,30};
+      const auto pos2 = (gridDim == 3) ? Vec2{10,22} : Vec2{29,59};
+      const auto pos3 = (gridDim == 3) ? Vec2{12,20} : Vec2{56,35};
+    #else
+      constexpr auto pos1 = Vec2{47,30};
+      constexpr auto pos2 = Vec2{29,59};
+      constexpr auto pos3 = Vec2{56,35};
+    #endif
 
     // For every pair of real and virtual deltas between the 3 known points.
     for (auto [real, virt] :
@@ -220,6 +231,7 @@ export namespace D06
       // Now we can find our target pos relative to any of 1, 2, or 3 (just use 1, arbitrarily)
       auto dN = realPos[0] - realPos[1];
       auto vN = Vec2{Dot(xDir, dN), Dot(yDir, dN)};
+
       std::print("Part 2: {},{}\n", (pos1 + vN).x, (pos1 + vN).y);
       break;
     }

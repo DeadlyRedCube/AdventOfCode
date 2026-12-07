@@ -318,6 +318,9 @@ export
     std::span<T> GetRowAsSpan(ssz y) const
       { return {&data[y * width], usz(width)}; }
 
+    ArrayView<T> FullData()
+      { return {data, width * height}; }
+
   private:
     T &Idx(ssz x, ssz y)
     {

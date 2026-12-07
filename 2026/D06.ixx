@@ -106,7 +106,7 @@ export namespace D06
 
       while (cur != corners[0])
       {
-        assert(connections[cur].size() <= 3);
+        assert(connections[cur].Count() <= 3);
 
         auto newDir = dir;
         auto newPos = pos;

@@ -29,6 +29,7 @@
     <ClCompile Include="D08.ixx" />
     <ClCompile Include="D09.ixx" />
     <ClCompile Include="D10.ixx" />
+    <ClCompile Include="D11.ixx" />
     <ClCompile Include="Main.cpp" />
   </ItemGroup>
   <ItemGroup>

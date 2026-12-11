@@ -9,7 +9,8 @@ import Util;
 //import D07;
 //import D08;
 //import D09;
-import D10;
+//import D10;
+import D11;
 
 int main()
 {
@@ -23,8 +24,8 @@ int main()
   // std::puts("\n-- Day 07:"); D07::Run("D07.txt");
   // std::puts("\n-- Day 08:"); D08::Run("D08.txt");
   // std::puts("\n-- Day 09:"); D09::Run("D09.txt");
-  std::puts("\n-- Day 10:"); D10::Run("D10.txt");
-  // std::puts("\n-- Day 11:"); D11::Run("D11.txt");
+  // std::puts("\n-- Day 10:"); D10::Run("D10.txt");
+  std::puts("\n-- Day 11:"); D11::Run("D11.txt");
   // std::puts("\n-- Day 12:"); D12::Run("D12.txt");
 
   PrintFmt("Finished in {:.02f}ms", t.SecondsSinceLastCheckpoint() * 1000.0f);

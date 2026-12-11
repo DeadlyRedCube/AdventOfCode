@@ -53,10 +53,10 @@ public:
     { return { -x, -y }; }
 
   constexpr Vec2 operator+(Vec2 other) const
-    { return { x + other.x, y + other.y }; }
+    { return { T(x + other.x), T(y + other.y) }; }
 
   constexpr Vec2 operator-(Vec2 other) const
-    { return { x - other.x, y - other.y }; }
+    { return { T(x - other.x), T(y - other.y) }; }
 
   constexpr Vec2 operator*(T v) const
     { return { x * v, y * v }; }

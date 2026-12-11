@@ -39,12 +39,28 @@ public:
   bool Overlaps(Interval b) const
     { return end > b.start && start < b.end; }
 
+  std::optional<Interval> PartBefore(T v) const
+  {
+    if (start >= v)
+      { return std::nullopt; }
+
+    return Interval::FromStartAndEnd(start, std::min(end, v));
+  }
+
   std::optional<Interval> PartBefore(Interval b) const
   {
     if (start >= b.start)
       { return std::nullopt; }
 
     return Interval::FromStartAndEnd(start, std::min(end, b.start));
+  }
+
+  std::optional<Interval> PartAfter(T v) const
+  {
+    if (end <= v + 1)
+      { return std::nullopt; }
+
+    return Interval::FromStartAndEnd(std::max(start, v + 1), end);
   }
 
   std::optional<Interval> PartAfter(Interval b) const

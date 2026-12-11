@@ -10,7 +10,6 @@ export namespace D11
   using Vec = Vec2<s32>;
   void Run(const char *path)
   {
-    s64 acc = 2026;
     enum class Cond
     {
       None,
@@ -34,25 +33,28 @@ export namespace D11
       s64 cmp;
     };
 
+    // P1 runs as we parse, but we need to build a list of instructions for P2.
     std::vector<Inst> insts;
 
+    s64 p1 = 2026;
     for (auto line : ReadFileLines(path))
     {
       auto splits = Split(line, "= ", KeepEmpty::No);
 
-      s64 left;
-      s64 right;
+      s64 val;
+      s64 newAcc = p1;
       if (splits[1][0] == 'a')
       {
-        left = acc;
-        right = AsS64(splits[3]);
-        insts.push_back({ Add, right });
+        // This is "acc = acc + <num>"
+        val = AsS64(splits[3]);
+        insts.push_back({ Add, val });
       }
       else
       {
-        left = AsS64(splits[1]);
-        right = -acc;
-        insts.push_back({ Sub, left });
+        // This is "acc = <num> - acc", so the operation will add with the negated accumulator.
+        val = AsS64(splits[1]);
+        newAcc = -p1;
+        insts.push_back({ Sub, val });
       }
 
       if (splits.size() > 4)
@@ -62,95 +64,79 @@ export namespace D11
         {
           insts.back().cond = LT;
           insts.back().cmp = cond;
-          if (acc >= cond) continue;
+          if (p1 >= cond) continue;
         }
         else
         {
           insts.back().cond = GT;
           insts.back().cmp = cond;
-          if (acc <= cond) continue;
+          if (p1 <= cond) continue;
         }
       }
 
-      acc = left + right;
+      // Do the operation for part 1.
+      p1 = newAcc + val;
     }
-    std::print("Part 1: {}\n", acc);
+
+    std::print("Part 1: {}\n", p1);
 
     using I = Interval<s64>;
 
-    std::vector<I> ranges;
-    ranges.push_back(I::FromFirstAndLast(2026, 2026));
+    std::vector<I> intervals;
+    std::vector<I> newIntervals;
 
-    std::vector<I> newRanges;
+    // These can get big so reserve a bunch of space to minimize reallocations and copies.
+    intervals.reserve(200000);
+    newIntervals.reserve(200000);
 
-    auto InsertRange =
-      [&](I i)
-      {
-        auto target = std::ranges::lower_bound(newRanges, i.First(), {}, &I::End);
-        if (auto u = (target != newRanges.end()) ? target->Union(i) : std::nullopt; u.has_value())
-        {
-          // There was a union, so merge in place
-          *target = u.value();
-          for (auto next = target + 1; next != newRanges.end();)
-          {
-            u = target->Union(*next);
-            if (!u.has_value()) break;
-            *target = u.value();
-            next = newRanges.erase(next);
-          }
-        }
-        else
-          { newRanges.insert(target, i); }
-      };
+    // Start with an interval that's just "2026"
+    intervals.push_back(I::FromFirstAndLast(2026, 2026));
 
     for (auto inst : insts | std::views::reverse)
     {
-      for (auto r : ranges)
+      for (auto after : intervals)
       {
-        I before;
-        switch (inst.op)
+        // Map our "after" range to what would be the input to the instruction if the op ran on the whole thing.
+        auto before = (inst.op == Add)
+          ? I::FromFirstAndLast(after.First() - inst.val, after.Last() - inst.val)
+          : I::FromFirstAndLast(inst.val - after.Last(), inst.val - after.First());
+
+        if (inst.cond == None)
         {
-        case Add: // acc' = v + acc -> acc = acc' - v
-          before = I::FromFirstAndLast(r.First() - inst.val, r.Last() - inst.val);
-          break;
-        case Sub: // acc' = v - acc -> acc = v - acc'
-        default:
-          before = I::FromFirstAndLast(inst.val - r.Last(), inst.val - r.First());
-          break;
+          // No condition, so this range just transforms directly.
+          newIntervals.push_back(before);
+          continue;
         }
 
-        switch (inst.cond)
-        {
-        case LT:
-          if (auto n = before.PartBefore(inst.cmp); n.has_value())
-            InsertRange(*n);
-          if (auto n = r.PartAfter(inst.cmp - 1); n.has_value())
-            InsertRange(*n);
-          break;
-        case GT:
-          if (auto n = before.PartAfter(inst.cmp); n.has_value())
-            InsertRange(*n);
-          if (auto n = r.PartBefore(inst.cmp + 1); n.has_value())
-            InsertRange(*n);
-          break;
-        case None:
-        default:
-          // Only one value results from this
-          InsertRange(before);
-          break;
-        }
+        // If any part of the "before" range was on the correct side of the conditional, keep that range.
+        if (auto n = (inst.cond == LT) ? before.PartBefore(inst.cmp) : before.PartAfter(inst.cmp); n.has_value())
+          newIntervals.push_back(*n);
+
+        // If any part of the "after" range was on the "incorrect" side of the range (values that wouldn't have passed
+        //  the conditional), keep those as well.
+        if (auto n = (inst.cond == LT) ? after.PartAfter(inst.cmp - 1) : after.PartBefore(inst.cmp + 1); n.has_value())
+          newIntervals.push_back(*n);
       }
 
-      std::swap(ranges, newRanges);
-      newRanges.clear();
+
+      // I originally did a binary insertion and merge into newIntervals as we added new ranges, but it was *wildly*
+      // slow. Sorting our temp storage, then pushing into an empty list (merging where relevant) is MUCH faster.
+      std::ranges::sort(newIntervals, {}, &I::First);
+
+      intervals.clear();
+      intervals.push_back(newIntervals[0]);
+      for (auto r : newIntervals | std::views::drop(1))
+      {
+        if (auto u = r.Union(intervals.back()); u.has_value())
+          intervals.back() = *u; // These unioned, so merge them.
+        else
+          intervals.push_back(r); // No union, so add new.
+      }
+
+      // Clear this for next time.
+      newIntervals.clear();
     }
 
-    s64 p2 = 0;
-    for (auto v : ranges)
-    {
-      p2 += v.Length();
-    }
-
-    std::print("Part 2: {}\n", p2);
+    std::print("Part 2: {}\n", Sum(intervals | std::views::transform(&I::Length)));
   }
 }
